@@ -147,7 +147,6 @@ def list_files():
     return "\n".join(result)
 
 
-
 def detect_tool(user_input):
     prompt = f"""
 Ты управляешь инструментами Python.
@@ -163,7 +162,10 @@ def detect_tool(user_input):
 3. Прочитать текстовый файл:
 {{"tool": "read_file", "file_name": "имя.txt"}}
 
-4. Если действие не требуется:
+4. Показать содержимое рабочей папки:
+{{"tool": "list_files"}}
+
+5. Если действие не требуется:
 {{"tool": "none"}}
 
 Запрос пользователя:
@@ -195,6 +197,9 @@ def execute_tool(tool_json):
         command = json.loads(tool_json)
         tool = command.get("tool")
 
+        if tool == "list_files":
+            return list_files()
+
         if tool == "create_folder":
             return create_folder(command.get("folder_name", ""))
 
@@ -216,9 +221,11 @@ def execute_tool(tool_json):
 # AI
 # =====================================
 
+
 def ask_ai(user_input, messages):
     import time
 
+    # Сохраняем вопрос
     messages.append({
         "role": "user",
         "content": user_input
@@ -226,16 +233,44 @@ def ask_ai(user_input, messages):
 
     save_message("user", user_input)
 
+    # =================================
+    # TOOL DETECTION
+    # =================================
+
+    tool_start = time.perf_counter()
+
     tool_json = detect_tool(user_input)
     tool_result = execute_tool(tool_json)
 
-    if tool_result:
-        print(f"\n[AGENT ACTION] {tool_result}")
-        user_input += (
-            "\n\nРезультат выполнения инструмента Python: "
-            + tool_result
-            + "\nСообщи пользователю результат."
+    tool_elapsed = time.perf_counter() - tool_start
+
+    # =================================
+    # DIRECT TOOL RESPONSE
+    # =================================
+
+    if tool_result is not None:
+
+        print(f"\n[AGENT ACTION]\n{tool_result}")
+
+        answer = str(tool_result)
+
+        # Сохраняем реальный результат в память
+        messages.append({
+            "role": "assistant",
+            "content": answer
+        })
+
+        save_message("assistant", answer)
+
+        print(
+            f"\n[Tool execution: {tool_elapsed:.2f} sec]"
         )
+
+        return answer
+
+    # =================================
+    # NORMAL AI RESPONSE
+    # =================================
 
     start = time.perf_counter()
 
@@ -266,7 +301,10 @@ def ask_ai(user_input, messages):
     eval_count = data.get("eval_count", 0)
     eval_duration = data.get("eval_duration", 0) / 1_000_000_000
 
-    speed = eval_count / eval_duration if eval_duration else 0
+    speed = (
+        eval_count / eval_duration
+        if eval_duration else 0
+    )
 
     messages.append({
         "role": "assistant",
@@ -275,9 +313,11 @@ def ask_ai(user_input, messages):
 
     save_message("assistant", answer)
 
-    print(f"\n[Time: {elapsed:.2f} sec | "
-          f"Tokens: {eval_count} | "
-          f"Speed: {speed:.2f} tokens/sec]")
+    print(
+        f"\n[Time: {elapsed:.2f} sec | "
+        f"Tokens: {eval_count} | "
+        f"Speed: {speed:.2f} tokens/sec]"
+    )
 
     return answer
 
