@@ -1,0 +1,12 @@
+﻿.venv/
+__pycache__/
+*.pyc
+memory.db
+memory_backup.db
+agent_backup.py
+.env
+OLD_SHIT/
+an1.txt
+an2.txt
+hello.txt
+test.py
